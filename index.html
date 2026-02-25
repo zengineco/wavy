@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>WAVY 🌊</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Righteous&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  :root {
+    --sky1: #ff6b35;
+    --sky2: #f7c59f;
+    --sky3: #efefd0;
+    --ocean: #004e89;
+    --foam:  #a8dadc;
+    --sun:   #ffd166;
+    --dark:  #1a1a2e;
+    --text:  #1a1a2e;
+    --white: #fffcf2;
+  }
+
+  body {
+    background: var(--dark);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Nunito', sans-serif;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #game-wrap {
+    position: relative;
+    width: min(900px, 100vw);
+    aspect-ratio: 16/9;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 12px;
+    box-shadow: 0 0 80px rgba(255,107,53,0.4), 0 0 160px rgba(0,78,137,0.3);
+  }
+
+  /* ── HUD overlays ── */
+  #hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  #score-display {
+    position: absolute;
+    top: 16px; left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+  }
+
+  #score-label {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(10px, 1.5vw, 14px);
+    letter-spacing: 4px;
+    color: rgba(255,252,242,0.7);
+    text-transform: uppercase;
+  }
+
+  #score-val {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(28px, 5vw, 52px);
+    color: var(--white);
+    line-height: 1;
+    text-shadow: 0 2px 20px rgba(255,209,102,0.6);
+  }
+
+  #timer-bar-wrap {
+    position: absolute;
+    bottom: 12px; left: 50%;
+    transform: translateX(-50%);
+    width: 60%;
+    height: 6px;
+    background: rgba(255,252,242,0.15);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  #timer-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--sun), var(--sky1));
+    border-radius: 3px;
+    transition: width 0.1s linear;
+    width: 100%;
+  }
+
+  #trick-announce {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'Righteous', cursive;
+    font-size: clamp(20px, 4vw, 38px);
+    color: var(--sun);
+    text-shadow: 0 0 30px rgba(255,209,102,0.8), 2px 2px 0 rgba(0,0,0,0.4);
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+
+  #multiplier-badge {
+    position: absolute;
+    top: 16px; right: 20px;
+    font-family: 'Righteous', cursive;
+    font-size: clamp(14px, 2.5vw, 22px);
+    color: var(--sun);
+    opacity: 0;
+    transition: opacity 0.3s;
+    text-shadow: 0 0 16px rgba(255,209,102,0.7);
+  }
+
+  #air-meter-wrap {
+    position: absolute;
+    top: 16px; left: 20px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  }
+
+  #air-label {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(8px, 1.2vw, 11px);
+    letter-spacing: 3px;
+    color: rgba(255,252,242,0.6);
+  }
+
+  #air-meter {
+    width: clamp(60px, 8vw, 90px);
+    height: 8px;
+    background: rgba(255,252,242,0.15);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  #air-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--foam), #56cfe1);
+    border-radius: 4px;
+    width: 0%;
+    transition: width 0.05s;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    border-radius: 12px;
+    overflow: hidden;
+    text-align: center;
+  }
+
+  .screen-bg {
+    position: absolute; inset: 0;
+    background: linear-gradient(170deg, #ff6b35 0%, #f7a95c 40%, #004e89 100%);
+    z-index: 0;
+  }
+
+  .screen-content {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column;
+    align-items: center; gap: 16px;
+    padding: 20px;
+  }
+
+  .wave-title {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(42px, 8vw, 88px);
+    color: var(--white);
+    line-height: 0.9;
+    text-shadow: 4px 6px 0 rgba(0,0,0,0.2);
+    letter-spacing: -1px;
+  }
+
+  .tagline {
+    font-size: clamp(12px, 2vw, 16px);
+    color: rgba(255,252,242,0.85);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .controls-hint {
+    background: rgba(0,0,0,0.25);
+    backdrop-filter: blur(4px);
+    border-radius: 10px;
+    padding: 14px 24px;
+    font-size: clamp(11px, 1.6vw, 14px);
+    color: rgba(255,252,242,0.9);
+    line-height: 2;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .big-btn {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(16px, 2.5vw, 24px);
+    letter-spacing: 4px;
+    padding: 14px 48px;
+    background: var(--sun);
+    color: var(--dark);
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.25);
+    pointer-events: all;
+  }
+
+  .big-btn:hover  { transform: translateY(-3px); box-shadow: 0 9px 0 rgba(0,0,0,0.25); }
+  .big-btn:active { transform: translateY(1px);  box-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+
+  #result-score {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(56px, 10vw, 110px);
+    color: var(--sun);
+    text-shadow: 4px 6px 0 rgba(0,0,0,0.2);
+    line-height: 1;
+  }
+
+  #result-label {
+    font-family: 'Righteous', cursive;
+    font-size: clamp(14px, 2.5vw, 22px);
+    color: var(--white);
+    letter-spacing: 4px;
+    opacity: 0.8;
+  }
+
+  #result-tricks {
+    font-size: clamp(11px, 1.6vw, 14px);
+    color: rgba(255,252,242,0.8);
+    letter-spacing: 2px;
+    line-height: 2;
+    font-weight: 700;
+  }
+
+  /* decorative sun behind title */
+  .deco-sun {
+    position: absolute;
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(255,209,102,0.7) 30%, transparent 70%);
+    top: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 0;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-wrap">
+  <canvas id="c"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" style="display:none">
+    <div id="score-display">
+      <div id="score-label">SCORE</div>
+      <div id="score-val">0.0</div>
+    </div>
+    <div id="air-meter-wrap">
+      <div id="air-label">AIR</div>
+      <div id="air-meter"><div id="air-fill"></div></div>
+    </div>
+    <div id="multiplier-badge">x2 COMBO</div>
+    <div id="trick-announce"></div>
+    <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+  </div>
+
+  <!-- Start Screen -->
+  <div class="screen" id="screen-start">
+    <div class="screen-bg"></div>
+    <div class="deco-sun"></div>
+    <div class="screen-content">
+      <div style="font-family:'Righteous',cursive;font-size:clamp(11px,1.8vw,15px);letter-spacing:6px;color:rgba(255,252,242,0.7);margin-bottom:-8px">ZENGINE PRESENTS</div>
+      <div class="wave-title">WAVY</div>
+      <div class="tagline">🌊 infinite pipe · trick scoring · good vibes</div>
+      <div class="controls-hint">
+        <b>↑ / W / SPACE</b> — Pump up &amp; launch air<br>
+        <b>↓ / S</b> — Crouch / drop into pipe<br>
+        <b>← →</b> — Lean forward / back<br>
+        <b>In the air:</b>  ← → Spin &nbsp;|&nbsp; ↑ Flip &nbsp;|&nbsp; ↓ Grab<br>
+        <span style="opacity:0.7;font-size:0.9em">Combos = higher score · 45s run</span>
+      </div>
+      <button class="big-btn" id="btn-start">DROP IN 🤙</button>
+    </div>
+  </div>
+
+  <!-- Result Screen -->
+  <div class="screen" id="screen-result" style="display:none">
+    <div class="screen-bg"></div>
+    <div class="deco-sun"></div>
+    <div class="screen-content">
+      <div class="tagline">RUN COMPLETE</div>
+      <div id="result-score">0.0</div>
+      <div id="result-label">OUT OF 9.9</div>
+      <div id="result-tricks"></div>
+      <button class="big-btn" id="btn-retry">ANOTHER RUN 🌊</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  WAVY — Surf Pipe Game
+//  Single-file, GitHub Pages ready
+// ═══════════════════════════════════════════════════════════
+
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+
+const W = 900, H = 506; // internal resolution
+canvas.width  = W;
+canvas.height = H;
+
+// ── State ──────────────────────────────────────────────────
+let STATE = 'start'; // 'start' | 'playing' | 'result'
+const RUN_TIME = 45; // seconds
+
+let player, pipe, bg, tricks, score, timer, particles, combo, keys;
+
+function initGame() {
+  keys = {};
+
+  // Pipe geometry
+  pipe = {
+    topY   : H * 0.12,   // top of pipe opening
+    botY   : H * 0.88,   // bottom of pipe opening
+    speed  : 3.2,
+    t      : 0,
+  };
+
+  // Background layers
+  bg = {
+    sunX: W * 0.5,
+    cloudsX: 0,
+    seaOffset: 0,
+    palmX: 0,
+  };
+
+  // Player
+  const midY = (pipe.topY + pipe.botY) / 2;
+  player = {
+    x: W * 0.28,
+    y: midY + 40,
+    vy: 0,
+    vx: 0,
+    w: 38, h: 26,
+    onWave: false,   // touching the pipe wall
+    inAir: false,
+    airTime: 0,
+    rotation: 0,     // visual tilt
+    spinAngle: 0,    // accumulated spin degrees (air)
+    flipAngle: 0,    // accumulated flip degrees (air)
+    grabbed: false,
+    grabTimer: 0,
+    landedTricks: [],
+    //physics
+    gravity: 0.38,
+    // wave riding
+    waveY: 0,       // target Y on current wave face
+    speed: 0,       // horizontal carving momentum
+    lean: 0,        // -1 lean back, 0 neutral, 1 lean forward
+  };
+
+  tricks = {
+    log: [],        // { name, pts, time }
+    spinAccum: 0,
+    flipAccum: 0,
+    grabbed: false,
+    grabHeld: 0,
+    comboActive: false,
+    comboTimer: 0,
+    totalPts: 0,
+  };
+
+  particles = [];
+  combo = 1;
+  score = { raw: 0, display: 0 };
+  timer = { elapsed: 0, remaining: RUN_TIME };
+}
+
+// ── Key handling ───────────────────────────────────────────
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup',   e => { keys[e.code] = false; });
+
+// Touch controls for mobile
+let touchStartY = null;
+let touchStartX = null;
+let touchDY = 0, touchDX = 0;
+
+canvas.addEventListener('touchstart', e => {
+  touchStartY = e.touches[0].clientY;
+  touchStartX = e.touches[0].clientX;
+  touchDY = 0; touchDX = 0;
+  e.preventDefault();
+}, {passive:false});
+
+canvas.addEventListener('touchmove', e => {
+  if (touchStartY === null) return;
+  touchDY = touchStartY - e.touches[0].clientY; // positive = swipe up
+  touchDX = e.touches[0].clientX - touchStartX; // positive = swipe right
+  e.preventDefault();
+}, {passive:false});
+
+canvas.addEventListener('touchend', e => {
+  touchStartY = null; touchStartX = null;
+  touchDY = 0; touchDX = 0;
+  e.preventDefault();
+}, {passive:false});
+
+function isUp()    { return keys['ArrowUp']   || keys['KeyW'] || keys['Space'] || touchDY > 20; }
+function isDown()  { return keys['ArrowDown']  || keys['KeyS'] || touchDY < -20; }
+function isLeft()  { return keys['ArrowLeft']  || keys['KeyA'] || touchDX < -20; }
+function isRight() { return keys['ArrowRight'] || keys['KeyD'] || touchDX >  20; }
+
+// ── Pipe wave shape ────────────────────────────────────────
+// Returns the Y of the pipe's inner top/bottom surfaces at a given X,
+// modulated by a travelling wave.
+function getPipeWalls(x, t) {
+  const amp   = 55;   // how much the pipe walls breathe
+  const freq  = 0.008;
+  const freq2 = 0.005;
+  // two overlapping sine waves for organic feel
+  const wave = Math.sin(x * freq - t * 3.0) * amp
+             + Math.sin(x * freq2 - t * 1.5) * amp * 0.45;
+
+  // Pipe walls breathe gently
+  const breathe = Math.sin(t * 0.6) * 18;
+
+  const innerH  = (pipe.botY - pipe.topY) - 80; // inner clearance
+  const center  = (pipe.topY + pipe.botY) / 2 + wave * 0.1;
+
+  const top = pipe.topY + 24 + breathe * 0.5;
+  const bot = pipe.botY - 24 - breathe * 0.5;
+
+  // The rideable wave face moves with a big swell
+  const faceY = center + wave;
+
+  return { top, bot, faceY };
+}
+
+// ── Particles ──────────────────────────────────────────────
+function spawnSpray(x, y, count=8, color='rgba(168,218,220,0.9)') {
+  for (let i=0; i<count; i++) {
+    const angle = -Math.PI/2 + (Math.random()-0.5)*2;
+    const spd   = 1.5 + Math.random()*3;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle)*spd - pipe.speed*0.3,
+      vy: Math.sin(angle)*spd,
+      life: 1, decay: 0.03 + Math.random()*0.04,
+      r: 2 + Math.random()*3,
+      color,
+    });
+  }
+}
+
+function spawnTrickBurst(x, y) {
+  for (let i=0; i<16; i++) {
+    const angle = (i/16)*Math.PI*2;
+    const spd   = 2 + Math.random()*4;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle)*spd,
+      vy: Math.sin(angle)*spd,
+      life: 1, decay: 0.025 + Math.random()*0.03,
+      r: 3 + Math.random()*4,
+      color: `hsl(${40+Math.random()*30},100%,${60+Math.random()*20}%)`,
+    });
+  }
+}
+
+function updateParticles() {
+  for (let i=particles.length-1; i>=0; i--) {
+    const p = particles[i];
+    p.x  += p.vx;
+    p.y  += p.vy;
+    p.vy += 0.12;
+    p.life -= p.decay;
+    if (p.life <= 0) particles.splice(i,1);
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle   = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ── Score system ───────────────────────────────────────────
+const TRICK_DEFS = {
+  spin90:  { name:'SPIN',      pts:5  },
+  spin180: { name:'180°',      pts:12 },
+  spin360: { name:'360° 🔥',   pts:28 },
+  spin540: { name:'540°!!',    pts:50 },
+  flip:    { name:'FLIP',      pts:20 },
+  dblFlip: { name:'DBL FLIP🔥',pts:48 },
+  grab:    { name:'GRAB',      pts:8  },
+  airTime: { name:'BIG AIR',   pts:15 },
+};
+
+function registerTrick(key, bonus=0) {
+  const def = TRICK_DEFS[key];
+  if (!def) return;
+  const pts = (def.pts + bonus) * combo;
+  tricks.totalPts += pts;
+  tricks.log.push({ name: def.name, pts });
+  showTrickAnnounce(def.name, pts);
+  spawnTrickBurst(player.x, player.y);
+}
+
+// ── Physics update ─────────────────────────────────────────
+function updatePlayer(dt) {
+  const { top, bot, faceY } = getPipeWalls(player.x, pipe.t);
+  const pipeH = bot - top;
+
+  if (player.inAir) {
+    // ── In-air controls ──
+    // Spin (left/right)
+    if (isLeft()) {
+      tricks.spinAccum -= 4.2;
+      player.rotation  -= 0.07;
+    }
+    if (isRight()) {
+      tricks.spinAccum += 4.2;
+      player.rotation  += 0.07;
+    }
+    // Flip (up)
+    if (isUp()) {
+      tricks.flipAccum += 5;
+      player.spinAngle += 0.12; // visual
+    }
+    // Grab (down while airborne)
+    if (isDown() && !tricks.grabbed) {
+      tricks.grabbed  = true;
+      tricks.grabHeld = 0;
+      registerTrick('grab');
+    }
+    if (tricks.grabbed) tricks.grabHeld++;
+
+    player.airTime++;
+
+    // Gravity pulls back into pipe
+    player.vy += player.gravity * 0.9;
+    player.y  += player.vy;
+    player.x  += player.vx * 0.96;
+
+    // Clamp X
+    player.x = Math.max(W*0.1, Math.min(W*0.55, player.x));
+
+    // Land on wave face (bottom half)
+    if (player.vy > 0 && player.y >= faceY - player.h/2) {
+      land(faceY);
+    }
+    // Hit top wall
+    if (player.y - player.h/2 < top) {
+      player.y  = top + player.h/2;
+      player.vy = Math.abs(player.vy) * 0.6;
+      spawnSpray(player.x, top, 6, 'rgba(255,255,255,0.8)');
+    }
+    // Hit bottom
+    if (player.y + player.h/2 > bot) {
+      player.y = bot - player.h/2;
+      player.vy = -Math.abs(player.vy) * 0.5;
+    }
+
+  } else {
+    // ── On wave / pipe wall ──
+    // Track wave face
+    player.y += (faceY - player.h/2 - player.y) * 0.18;
+
+    // Lean controls
+    if (isLeft())  { player.lean = -1; player.rotation += (-0.15 - player.rotation)*0.15; }
+    else if (isRight()) { player.lean = 1; player.rotation += (0.15 - player.rotation)*0.15; }
+    else { player.lean = 0; player.rotation *= 0.88; }
+
+    // Pump to launch
+    if (isUp()) {
+      // Build launch if near lipline (top 35% of pipe)
+      const relY = (player.y - top) / pipeH;
+      const launchPower = 8 + (1 - relY) * 5;
+      player.vy = -launchPower;
+      player.vx = player.lean * 1.8;
+      player.inAir = true;
+      player.airTime = 0;
+      tricks.spinAccum = 0;
+      tricks.flipAccum = 0;
+      tricks.grabbed   = false;
+      tricks.grabHeld  = 0;
+      spawnSpray(player.x, player.y, 12);
+    }
+
+    // Drop into bottom
+    if (isDown()) {
+      player.y += 3;
+      if (player.y + player.h/2 > bot - 10) {
+        player.y = bot - player.h/2 - 10;
+      }
+    }
+
+    player.vy = 0;
+    player.vx = 0;
+  }
+}
+
+function land(faceY) {
+  player.inAir = false;
+  player.y     = faceY - player.h/2;
+  player.vy    = 0;
+  player.vx    = 0;
+
+  const airSec = player.airTime / 60;
+
+  // Score spins
+  const spin = Math.abs(tricks.spinAccum);
+  if      (spin >= 520) { registerTrick('spin540'); combo = Math.min(combo+1,4); }
+  else if (spin >= 340) { registerTrick('spin360'); combo = Math.min(combo+1,3); }
+  else if (spin >= 165) { registerTrick('spin180'); combo = Math.min(combo+1,2); }
+  else if (spin >= 80)  { registerTrick('spin90'); }
+
+  // Score flips
+  const flip = Math.abs(tricks.flipAccum);
+  if (flip >= 700) { registerTrick('dblFlip'); combo = Math.min(combo+1,4); }
+  else if (flip >= 330) { registerTrick('flip'); combo = Math.min(combo+1,2); }
+
+  // Big air bonus
+  if (airSec >= 1.5) registerTrick('airTime');
+
+  // Reset rotation
+  player.spinAngle = 0;
+  player.rotation  *= 0.3;
+  tricks.spinAccum = 0;
+  tricks.flipAccum = 0;
+  tricks.grabbed   = false;
+
+  spawnSpray(player.x, player.y + player.h/2, 10);
+  // combo decays after 3s without trick
+  clearTimeout(tricks._comboTimeout);
+  tricks._comboTimeout = setTimeout(() => { combo = 1; updateMultiBadge(); }, 3000);
+  updateMultiBadge();
+}
+
+function updateMultiBadge() {
+  const el = document.getElementById('multiplier-badge');
+  if (combo > 1) {
+    el.textContent = `x${combo} COMBO!`;
+    el.style.opacity = '1';
+    setTimeout(() => { if (combo <= 1) el.style.opacity = '0'; }, 1500);
+  } else {
+    el.style.opacity = '0';
+  }
+}
+
+// ── Trick announce ─────────────────────────────────────────
+let _trickTimer = null;
+function showTrickAnnounce(name, pts) {
+  const el = document.getElementById('trick-announce');
+  el.textContent = `${name}  +${pts}`;
+  el.style.opacity = '1';
+  clearTimeout(_trickTimer);
+  _trickTimer = setTimeout(() => { el.style.opacity = '0'; }, 900);
+}
+
+// ── Score calculation ──────────────────────────────────────
+// Converts raw trick points into 0.0 – 9.9 scale
+function calcFinalScore() {
+  // Tune: ~500 raw pts = 9.9
+  const MAX_RAW = 500;
+  const ratio = Math.min(tricks.totalPts / MAX_RAW, 1);
+  // Slight curve to make 9.9 feel earned
+  const curved = Math.pow(ratio, 0.7);
+  const raw = curved * 9.9;
+  // Never 9.9 unless truly nailed it (>480 raw pts), never exactly 10.0
+  const clamped = Math.min(raw, 9.9);
+  return Math.round(clamped * 10) / 10;
+}
+
+// ── Drawing ────────────────────────────────────────────────
+function drawBackground(t) {
+  // Sky gradient — shifts through a run
+  const pct = 1 - timer.remaining / RUN_TIME;
+  const r1 = lerp(255, 180, pct), g1 = lerp(107, 80, pct), b1 = lerp(53, 120, pct);
+  const r2 = lerp(247, 220, pct), g2 = lerp(197, 160, pct), b2 = lerp(159, 200, pct);
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, `rgb(${r1},${g1},${b1})`);
+  grad.addColorStop(0.5, `rgb(${r2},${g2},${b2})`);
+  grad.addColorStop(1, '#004e89');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Sun
+  const sunY = H * 0.25;
+  const sunGrad = ctx.createRadialGradient(W*0.5, sunY, 0, W*0.5, sunY, 90);
+  sunGrad.addColorStop(0,   'rgba(255,209,102,0.95)');
+  sunGrad.addColorStop(0.5, 'rgba(255,150,60,0.5)');
+  sunGrad.addColorStop(1,   'rgba(255,100,30,0)');
+  ctx.fillStyle = sunGrad;
+  ctx.beginPath();
+  ctx.arc(W*0.5, sunY, 90, 0, Math.PI*2);
+  ctx.fill();
+
+  // Distant palm silhouettes (parallax)
+  bg.palmX = (bg.palmX - pipe.speed * 0.4 + W*3) % (W*3);
+  const palmPositions = [0.15, 0.45, 0.75, 1.05, 1.35, 1.65, 1.95, 2.25];
+  for (const px of palmPositions) {
+    drawPalm((px * W*3 - bg.palmX + W) % (W*1.5), pipe.topY - 10, 0.55);
+  }
+}
+
+function drawPalm(x, baseY, scale=1) {
+  ctx.save();
+  ctx.translate(x, baseY);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = 0.55;
+  // trunk
+  ctx.strokeStyle = '#1a1a2e';
+  ctx.lineWidth   = 7;
+  ctx.lineCap     = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(-10, -40, 10, -80, 0, -110);
+  ctx.stroke();
+  // fronds
+  ctx.strokeStyle = '#2d4a1e';
+  ctx.lineWidth = 4;
+  const fronds = [[-40,-100],[40,-100],[-55,-80],[55,-80],[-20,-115],[20,-115]];
+  for (const [fx,fy] of fronds) {
+    ctx.beginPath();
+    ctx.moveTo(0,-110);
+    ctx.quadraticCurveTo(fx/2, fy+20, fx, fy);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function drawPipe(t) {
+  const { top, bot } = getPipeWalls(0, t);
+
+  // === PIPE TUBE – the outer barrel ===
+  // Top wall
+  const topGrad = ctx.createLinearGradient(0, 0, 0, top);
+  topGrad.addColorStop(0,   '#003a6b');
+  topGrad.addColorStop(0.6, '#005a9e');
+  topGrad.addColorStop(1,   '#38b6cc');
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(0, 0, W, top);
+
+  // Bottom wall
+  const botGrad = ctx.createLinearGradient(0, bot, 0, H);
+  botGrad.addColorStop(0,   '#38b6cc');
+  botGrad.addColorStop(0.4, '#005a9e');
+  botGrad.addColorStop(1,   '#003a6b');
+  ctx.fillStyle = botGrad;
+  ctx.fillRect(0, bot, W, H - bot);
+
+  // === WAVE FACE – the rideable water surface ===
+  ctx.beginPath();
+  ctx.moveTo(0, bot);
+  // Build wave face path
+  const pts = 80;
+  for (let i=0; i<=pts; i++) {
+    const px = (i/pts)*W;
+    const { faceY } = getPipeWalls(px, t);
+    if (i===0) ctx.moveTo(px, faceY);
+    else ctx.lineTo(px, faceY);
+  }
+  ctx.lineTo(W, bot);
+  ctx.lineTo(0, bot);
+  ctx.closePath();
+
+  const waveGrad = ctx.createLinearGradient(0, top, 0, bot);
+  waveGrad.addColorStop(0,   'rgba(86,207,225,0.9)');
+  waveGrad.addColorStop(0.4, 'rgba(0,180,216,0.85)');
+  waveGrad.addColorStop(1,   'rgba(2,62,138,0.95)');
+  ctx.fillStyle = waveGrad;
+  ctx.fill();
+
+  // Foam / lip highlight on wave face
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+  ctx.lineWidth   = 2.5;
+  ctx.setLineDash([6,4]);
+  ctx.beginPath();
+  for (let i=0; i<=pts; i++) {
+    const px = (i/pts)*W;
+    const { faceY } = getPipeWalls(px, t);
+    if (i===0) ctx.moveTo(px, faceY);
+    else ctx.lineTo(px, faceY);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Pipe rim lines (speed lines at top/bottom)
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  for (let i=0; i<4; i++) {
+    const offset = (i * 8) + 2;
+    ctx.beginPath(); ctx.moveTo(0, top+offset); ctx.lineTo(W, top+offset); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, bot-offset); ctx.lineTo(W, bot-offset); ctx.stroke();
+  }
+
+  // Scrolling speed lines in water
+  ctx.save();
+  ctx.globalAlpha = 0.12;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 1;
+  const lineCount = 10;
+  for (let i=0; i<lineCount; i++) {
+    const ly = top + 30 + (i/(lineCount-1))*(bot-top-60);
+    const offset2 = ((pipe.t * pipe.speed * 40) + i*90) % W;
+    ctx.beginPath();
+    ctx.moveTo((W - offset2), ly);
+    ctx.lineTo((W - offset2) - 60, ly);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPlayer(t) {
+  const p = player;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+
+  // combine lean rotation + air spin
+  const airSpin = p.inAir ? p.spinAngle : 0;
+  ctx.rotate(p.rotation + airSpin);
+
+  // flip animation
+  if (p.inAir) {
+    ctx.rotate(tricks.flipAccum * 0.008);
+  }
+
+  // Shadow
+  if (!p.inAir) {
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = '#002';
+    ctx.beginPath();
+    ctx.ellipse(2, p.h/2 + 4, p.w*0.6, 5, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // Board
+  const grabbed = tricks.grabbed && p.inAir;
+  ctx.fillStyle = grabbed ? '#ffd166' : '#fffcf2';
+  ctx.strokeStyle = '#003a6b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-p.w/2 + 6, p.h/2);
+  ctx.lineTo(p.w/2 - 2,  p.h/2);
+  ctx.quadraticCurveTo(p.w/2+5, p.h/2, p.w/2+4, p.h/2-5);
+  ctx.lineTo(-p.w/2+2,   p.h/2-5);
+  ctx.quadraticCurveTo(-p.w/2-2, p.h/2-2, -p.w/2+6, p.h/2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Board stripe
+  ctx.fillStyle = '#ff6b35';
+  ctx.fillRect(-4, p.h/2 - 4, 12, 3);
+
+  // Surfer body
+  const bodyCol = '#1a1a2e';
+  const suitCol = '#ff6b35';
+
+  // Legs
+  ctx.fillStyle = bodyCol;
+  if (grabbed) {
+    // pulled up grab position
+    ctx.fillRect(-8, p.h/2 - 20, 6, 12);
+    ctx.fillRect( 2, p.h/2 - 20, 6, 12);
+  } else {
+    ctx.fillRect(-8, p.h/2 - 18, 5, 14);
+    ctx.fillRect( 3, p.h/2 - 18, 5, 14);
+  }
+
+  // Torso
+  ctx.fillStyle = suitCol;
+  ctx.beginPath();
+  ctx.roundRect(-8, p.h/2 - 30, 16, 14, 4);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = '#f4a261';
+  ctx.beginPath();
+  ctx.arc(0, p.h/2 - 35, 7, 0, Math.PI*2);
+  ctx.fill();
+
+  // Hair / helmet suggestion
+  ctx.fillStyle = '#1a1a2e';
+  ctx.beginPath();
+  ctx.ellipse(0, p.h/2 - 40, 6, 4, 0, Math.PI, 0);
+  ctx.fill();
+
+  // Arms (raised in air tricks)
+  ctx.strokeStyle = suitCol;
+  ctx.lineWidth = 3;
+  ctx.lineCap   = 'round';
+  if (p.inAir) {
+    ctx.beginPath(); ctx.moveTo(-8, p.h/2-28); ctx.lineTo(-18, p.h/2-40); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8,  p.h/2-28); ctx.lineTo(18,  p.h/2-40); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(-8, p.h/2-28); ctx.lineTo(-14, p.h/2-22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8,  p.h/2-28); ctx.lineTo(14,  p.h/2-22); ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// ── HUD update ─────────────────────────────────────────────
+function updateHUD() {
+  // Running score display
+  const finalEst = calcFinalScore();
+  document.getElementById('score-val').textContent = finalEst.toFixed(1);
+
+  // Timer bar
+  const pct = (timer.remaining / RUN_TIME) * 100;
+  document.getElementById('timer-bar').style.width = pct + '%';
+  if (pct < 25) {
+    document.getElementById('timer-bar').style.background = 'linear-gradient(90deg,#ff6b35,#ff2244)';
+  }
+
+  // Air meter (how high above wave face)
+  if (player.inAir) {
+    const { faceY } = getPipeWalls(player.x, pipe.t);
+    const airHeight = Math.max(0, faceY - player.y);
+    const airPct = Math.min(airHeight / 120, 1) * 100;
+    document.getElementById('air-fill').style.width = airPct + '%';
+  } else {
+    document.getElementById('air-fill').style.width = '0%';
+  }
+}
+
+// ── Game loop ──────────────────────────────────────────────
+let lastTime = 0;
+
+function gameLoop(ts) {
+  if (STATE !== 'playing') return;
+
+  const dt = Math.min((ts - lastTime) / 1000, 0.05);
+  lastTime = ts;
+
+  timer.elapsed   += dt;
+  timer.remaining  = Math.max(0, RUN_TIME - timer.elapsed);
+
+  pipe.t += dt;
+
+  // Draw everything
+  ctx.clearRect(0, 0, W, H);
+  drawBackground(pipe.t);
+  drawPipe(pipe.t);
+  drawParticles();
+  drawPlayer(pipe.t);
+
+  // Spray when near lip
+  if (!player.inAir) {
+    const { faceY } = getPipeWalls(player.x, pipe.t);
+    if (Math.random() < 0.15) spawnSpray(player.x + (Math.random()-0.5)*30, faceY, 2, 'rgba(200,240,255,0.7)');
+  }
+
+  updatePlayer(dt * 60);
+  updateParticles();
+  updateHUD();
+
+  if (timer.remaining <= 0) {
+    endRun();
+    return;
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+// ── Screen transitions ─────────────────────────────────────
+function startGame() {
+  initGame();
+  document.getElementById('screen-start').style.display  = 'none';
+  document.getElementById('screen-result').style.display = 'none';
+  document.getElementById('hud').style.display           = '';
+  STATE = 'playing';
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+function endRun() {
+  STATE = 'result';
+  const final = calcFinalScore();
+
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('screen-result').style.display = '';
+
+  document.getElementById('result-score').textContent = final.toFixed(1);
+
+  // Build trick summary
+  const trickCounts = {};
+  for (const t of tricks.log) {
+    trickCounts[t.name] = (trickCounts[t.name] || 0) + 1;
+  }
+
+  let summary = '';
+  if (tricks.log.length === 0) {
+    summary = 'No tricks landed — pump harder next time! 🤙';
+  } else {
+    for (const [name, count] of Object.entries(trickCounts)) {
+      summary += `${name} × ${count}   `;
+    }
+    summary = summary.trim();
+  }
+
+  let ratingMsg = '';
+  if (final >= 9.5) ratingMsg = '🔥 LEGENDARY RUN!';
+  else if (final >= 8.5) ratingMsg = '🤙 INSANE RIDE!';
+  else if (final >= 7.0) ratingMsg = '⚡ CLEAN RUN!';
+  else if (final >= 5.0) ratingMsg = '🌊 SOLID EFFORT!';
+  else ratingMsg = '🏄 KEEP SHREDDING!';
+
+  document.getElementById('result-tricks').innerHTML =
+    `<span style="font-size:1.3em;display:block;margin-bottom:8px">${ratingMsg}</span>${summary}`;
+}
+
+// ── Buttons ────────────────────────────────────────────────
+document.getElementById('btn-start').onclick  = startGame;
+document.getElementById('btn-retry').onclick  = startGame;
+
+// ── Helpers ────────────────────────────────────────────────
+function lerp(a, b, t) { return a + (b-a)*t; }
+
+// ── Idle animation on start screen ────────────────────────
+(function idleLoop(ts) {
+  if (STATE !== 'start' && STATE !== 'result') return;
+  pipe.t = (ts || 0) / 1000;
+  ctx.clearRect(0, 0, W, H);
+  // minimal idle draw – just pipe preview
+  const fakeTimer = { remaining: RUN_TIME, elapsed: 0 };
+  const tmpTimer = timer;
+  // temporarily override timer for draw
+  timer = fakeTimer;
+  drawBackground(pipe.t);
+  drawPipe(pipe.t);
+  timer = tmpTimer || fakeTimer;
+  requestAnimationFrame(idleLoop);
+})();
+
+</script>
+</body>
+</html>
